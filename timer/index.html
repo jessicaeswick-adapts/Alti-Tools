@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>My Timer</title>
+<style>
+  :root{--bg:#000;--card:#12263f;--ink:#fff;--soft:#b9c7d8;--blue:#4FC3F7;--blue-soft:#0a1628;--gold:#FFD60A;--gold-soft:#2b2608;--green:#00C853;--red:#D50000;--line:#ffffff;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"SF Pro Rounded","Segoe UI",Roboto,sans-serif}
+  body{height:100vh;height:100dvh;overflow:hidden}
+  button{font:inherit;color:inherit;border:0;cursor:pointer}
+  .pressed{transform:scale(.95)}
+  .screen{position:absolute;inset:0;padding:12px;display:none;flex-direction:column;gap:12px}
+  .screen.show{display:flex}
+
+  /* pick screen */
+  h1{margin:4px 0 0;text-align:center;font-size:clamp(28px,4.4vw,46px)}
+  #choices{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:12px;min-height:0}
+  .choice{background:var(--card);border-radius:var(--radius);box-shadow:0 4px 0 var(--line);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:10px;padding:10px}
+  .choice svg{width:88%;max-width:240px;height:auto}
+  .choice .lbl{font-size:clamp(22px,3.2vw,36px);font-weight:800;line-height:1}
+  .choice .sub{font-size:clamp(15px,2vw,20px);color:var(--soft);font-weight:700}
+
+  /* run screen */
+  #run{align-items:center}
+  #face{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;position:relative}
+  #face svg{height:100%;max-width:100%;}
+  #digits{font-size:clamp(44px,8vw,96px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+  #label{font-size:clamp(20px,2.8vw,30px);font-weight:700;color:var(--soft)}
+  .ctrls{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:100%;flex:none}
+  .ctrl{background:var(--card);border-radius:var(--radius);min-height:72px;box-shadow:0 4px 0 var(--line);font-size:clamp(18px,2.4vw,24px);
+    font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px}
+  .ctrl .e{font-size:clamp(24px,3.4vw,32px)}
+  #startBtn{background:var(--green);color:#fff;box-shadow:0 4px 0 #17794f}
+  #startBtn.paused{background:var(--gold);color:var(--ink);box-shadow:0 4px 0 #e0a800}
+  .top{display:flex;align-items:center;gap:16px;width:100%;flex:none}
+  .top .info{flex:1;text-align:center}
+
+  /* done screen */
+  #done{align-items:center;justify-content:center;background:var(--gold-soft)}
+  #done .big{font-size:clamp(56px,10vw,120px);font-weight:900}
+  #done .em{font-size:clamp(80px,14vw,170px);line-height:1}
+  #done .ctrls{max-width:980px}
+  .phrase{background:var(--card)}
+
+  #gear{position:fixed;right:12px;bottom:12px;width:44px;height:44px;border-radius:50%;background:transparent;font-size:22px;opacity:.35;z-index:5}
+  #holdRing{position:fixed;right:8px;bottom:8px;width:52px;height:52px;border-radius:50%;border:4px solid var(--blue);opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}
+  #settings{position:fixed;inset:0;background:rgba(20,26,38,.55);display:none;align-items:center;justify-content:center;padding:14px;z-index:10}
+  #settings .box{background:#fff;border-radius:var(--radius);width:min(560px,100%);padding:18px}
+  #settings h2{margin:0 0 10px}
+  #settings label{display:flex;align-items:center;gap:12px;font-weight:700;margin:12px 0;font-size:17px}
+  #settings input[type=checkbox]{width:26px;height:26px}
+  #settings p{color:var(--soft);font-size:14px}
+  .btn{background:var(--blue);color:#fff;padding:12px 16px;border-radius:12px;font-weight:700;font-size:16px}
+  @media (max-width:700px){ #choices{grid-template-columns:repeat(2,1fr)} .ctrls{grid-template-columns:repeat(2,1fr)} }
+
+/* ===== Alti tools theme (matches money counter) ===== */
+body{font-weight:700}
+button{font-weight:900}
+.pill,.choice,.ctrl,.mode,.tool,.tb,.talk,.size,#panel,#month,.arrow{border:4px solid #fff !important;box-shadow:none !important}
+.mode.on,.tb.set.on{background:var(--blue) !important;color:#000 !important;border-color:#fff !important}
+
+h1{color:var(--gold)}
+#digits{color:var(--gold)}
+#label{color:#fff}
+#startBtn{background:var(--green) !important;color:#000 !important}
+#startBtn.paused{background:var(--gold) !important;color:#000 !important}
+#done{background:#000}
+#done .big{color:var(--gold)}
+.phrase{background:#12263f}
+#settings .box{background:#0a1628;color:#fff;border:4px solid #fff}
+#settings p{color:var(--soft)}
+.btn{background:var(--blue);color:#000}
+
+</style>
+</head>
+<body>
+
+<section class="screen show" id="pick">
+  <h1>⏱️ Pick a timer</h1>
+  <div id="choices"></div>
+</section>
+
+<section class="screen" id="run">
+  <div class="top">
+    <div class="info"><div id="digits">5:00</div><div id="label">5 minutes</div></div>
+  </div>
+  <div id="face"></div>
+  <div class="ctrls">
+    <button class="ctrl" id="startBtn"><span class="e">▶️</span><span id="startTxt">Start</span></button>
+    <button class="ctrl" id="howBtn"><span class="e">🔊</span>How long?</button>
+    <button class="ctrl" id="moreBtn"><span class="e">➕</span>1 more minute</button>
+    <button class="ctrl" id="backBtn"><span class="e">⏱️</span>Pick timer</button>
+  </div>
+</section>
+
+<section class="screen" id="done">
+  <div class="em">🎉</div>
+  <div class="big">All done!</div>
+  <div class="ctrls">
+    <button class="ctrl phrase" data-say="All done!"><span class="e">✅</span>All done</button>
+    <button class="ctrl phrase" data-say="What's next?"><span class="e">❓</span>What's next?</button>
+    <button class="ctrl phrase" id="needMore" data-say="I need more time."><span class="e">⏳</span>More time</button>
+    <button class="ctrl phrase" id="doneBack"><span class="e">⏱️</span>Pick timer</button>
+  </div>
+</section>
+
+<button id="gear" aria-label="Grown-up settings (press and hold)">⚙️</button>
+<div id="holdRing"></div>
+<div id="settings">
+  <div class="box">
+    <h2>Grown-up settings</h2>
+    <label><input type="checkbox" id="optSound"> Chimes and beeps</label>
+    <label><input type="checkbox" id="optVoice"> Spoken reminders (“1 minute left”)</label>
+    <label><input type="checkbox" id="optCount"> Count down out loud: 5, 4, 3, 2, 1</label>
+    <label><input type="checkbox" id="optDigits"> Show numbers (5:00)</label>
+    <p>Link straight to one timer from GoTalk by adding ?t= and seconds to the page address: ?t=30, ?t=60, ?t=300, ?t=600, ?t=1800.</p>
+    <button class="btn" id="closeBtn">Done</button>
+  </div>
+</div>
+
+<script>
+(() => {
+const $=id=>document.getElementById(id);
+const TIMERS=[[30,"30 seconds","30","sec"],[60,"1 minute","1","min"],[300,"5 minutes","5","min"],[600,"10 minutes","10","min"],[1800,"30 minutes","30","min"]];
+const KEY="altiTimer.v1";
+let opt={sound:true,voice:true,count:true,digits:true};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"null"); if(s) opt=Object.assign(opt,s);}catch(e){}
+const saveOpt=()=>{try{localStorage.setItem(KEY,JSON.stringify(opt));}catch(e){}};
+
+/* ---------- speech + sounds ---------- */
+let voice=null;
+function pickVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^en[-_]US/i.test(v.lang));
+  voice=vs.find(v=>/Samantha|Ava|Allison|Susan/i.test(v.name))||vs[0]||null;}
+if("speechSynthesis" in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
+function say(t,force){ if(!force&&!opt.voice) return; if(!("speechSynthesis" in window))return;
+  speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); if(voice)u.voice=voice; u.rate=.9; u.pitch=1.05; speechSynthesis.speak(u);}
+let AC=null;
+function ac(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==="suspended") AC.resume(); return AC; }
+function tone(freq,start,dur,vol=.25,type="sine"){
+  const a=ac(); if(!a||!opt.sound) return;
+  const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=freq;
+  const t=a.currentTime+start; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.02); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+.05);
+}
+const chimeStart=()=>{tone(523,0,.5);tone(659,.18,.5);tone(784,.36,.8);};
+const chimeWarn=()=>{tone(880,0,.35,.22);tone(880,.45,.35,.22);};
+const beep=()=>tone(660,0,.18,.22,"triangle");
+const chimeDone=()=>{[523,659,784,1047].forEach((f,i)=>tone(f,i*.18,.9,.25));[784,1047].forEach((f,i)=>tone(f,.9+i*.22,1.1,.22));};
+function press(el){el.classList.add("pressed");setTimeout(()=>el.classList.remove("pressed"),120);}
+
+/* ---------- face (shrinking disc, like a visual timer) ---------- */
+function wedge(frac,r,cx,cy){
+  if(frac<=0) return "";
+  if(frac>=1) return `M${cx} ${cy-r} A${r} ${r} 0 1 1 ${cx-.01} ${cy-r} Z`;
+  // remaining time shown clockwise from 12 o'clock, shrinking toward 12
+  const a=frac*2*Math.PI, x=cx+r*Math.sin(a), y=cy-r*Math.cos(a);
+  return `M${cx} ${cy} L${cx} ${cy-r} A${r} ${r} 0 ${frac>.5?1:0} 1 ${x} ${y} Z`;
+}
+function colorFor(frac){ return frac>.5?"#00C853":frac>.2?"#FFD60A":"#FF3D3D"; }
+function faceSVG(frac,size,ticks=true){
+  const c=size/2, r=size*.42;
+  let t="";
+  if(ticks) for(let i=0;i<12;i++){const a=i/12*2*Math.PI, r1=r+size*.03, r2=r+size*.065;
+    t+=`<line x1="${c+r1*Math.sin(a)}" y1="${c-r1*Math.cos(a)}" x2="${c+r2*Math.sin(a)}" y2="${c-r2*Math.cos(a)}" stroke="#ffffff" stroke-width="${size*.012}" stroke-linecap="round"/>`;}
+  return `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="${c}" cy="${c}" r="${r+size*.075}" fill="#0a1628" stroke="#fff" stroke-width="${size*.012}"/>
+    <circle cx="${c}" cy="${c}" r="${r}" fill="#1b3354"/>${t}
+    <path id="wedge" d="${wedge(frac,r,c,c)}" fill="${colorFor(frac)}"/>
+    <circle cx="${c}" cy="${c}" r="${size*.035}" fill="#ffffff"/></svg>`;
+}
+
+/* ---------- pick screen ---------- */
+TIMERS.forEach(([s,name,big,unit])=>{
+  const b=document.createElement("button"); b.className="choice";
+  b.innerHTML=faceSVG(1,200,false)+`<div class="lbl">${big} ${unit}</div><div class="sub">${name}</div>`;
+  b.onclick=()=>{press(b);ac();setTimer(s,name);say(name,true);};
+  $("choices").appendChild(b);
+});
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("show",s.id===id));}
+
+/* ---------- timer engine (uses the clock, so it stays right even if the page is hidden) ---------- */
+let total=300, name="5 minutes", endAt=0, remaining=300, running=false, tick=null, fired={};
+let wake=null;
+async function keepAwake(on){ try{ if(on&&"wakeLock" in navigator&&!wake){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>wake=null);}
+  if(!on&&wake){await wake.release();wake=null;} }catch(e){} }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&running) keepAwake(true); });
+
+function fmt(s){s=Math.max(0,Math.ceil(s));const m=Math.floor(s/60),x=s%60;return `${m}:${String(x).padStart(2,"0")}`;}
+function draw(){
+  const frac=Math.max(0,remaining/total);
+  const sz=600, c=sz/2, r=sz*.42;
+  const w=$("face").querySelector("#wedge");
+  if(w){ w.setAttribute("d",wedge(frac,r,c,c)); w.setAttribute("fill",colorFor(frac)); }
+  $("digits").textContent=fmt(remaining);
+  $("digits").style.visibility=opt.digits?"visible":"hidden";
+}
+function setTimer(s,n){
+  stop(); total=s; name=n; remaining=s; fired={};
+  $("label").textContent=n; $("face").innerHTML=faceSVG(1,600,true); draw();
+  $("startTxt").textContent="Start"; $("startBtn").classList.remove("paused"); $("startBtn").querySelector(".e").textContent="▶️";
+  show("run");
+}
+function start(){
+  ac(); if(remaining<=0) remaining=total;
+  endAt=Date.now()+remaining*1000; running=true; keepAwake(true);
+  if(remaining===total){ chimeStart(); setTimeout(()=>say(`Timer started. ${name}.`),900); }
+  $("startTxt").textContent="Pause"; $("startBtn").classList.add("paused"); $("startBtn").querySelector(".e").textContent="⏸️";
+  clearInterval(tick); tick=setInterval(loop,200); loop();
+}
+function stop(){ running=false; clearInterval(tick); keepAwake(false); }
+function pause(){ remaining=(endAt-Date.now())/1000; stop();
+  $("startTxt").textContent="Go"; $("startBtn").classList.remove("paused"); $("startBtn").querySelector(".e").textContent="▶️"; say("Paused.",true); }
+function cue(key,fn){ if(!fired[key]){fired[key]=true;fn();} }
+function loop(){
+  remaining=(endAt-Date.now())/1000; const s=Math.ceil(remaining);
+  // warnings scaled to the timer length
+  if(total>=600 && s<=300 && s>295) cue("5m",()=>{chimeWarn();setTimeout(()=>say("5 minutes left."),800);});
+  if(total>=300 && s<=60 && s>55) cue("1m",()=>{chimeWarn();setTimeout(()=>say("1 minute left."),800);});
+  if(total>=60 && total<300 && s<=30 && s>26 && total>30) cue("30s",()=>{chimeWarn();setTimeout(()=>say("30 seconds left."),800);});
+  if(total===30 && s<=10 && s>8) cue("10s",()=>{chimeWarn();setTimeout(()=>say("10 seconds."),800);});
+  if(s<=5 && s>=1) cue("c"+s,()=>{ beep(); if(opt.count) say(String(s),true); });
+  draw();
+  if(remaining<=0){ finish(); }
+}
+function finish(){
+  stop(); remaining=0; draw(); chimeDone();
+  setTimeout(()=>say("Time's up! All done!",true),1300);
+  setTimeout(()=>show("done"),600);
+}
+
+$("startBtn").onclick=()=>{press($("startBtn")); running?pause():start();};
+$("howBtn").onclick=()=>{press($("howBtn"));
+  const s=Math.ceil(running?(endAt-Date.now())/1000:remaining), m=Math.floor(s/60), x=s%60;
+  const t= s<=0?"All done.": m===0?`${x} seconds left.`: x===0?`${m} minute${m>1?"s":""} left.`:
+    m>=2?`About ${Math.round(s/60)} minutes left.`:`1 minute and ${x} seconds left.`;
+  say(t,true);};
+$("moreBtn").onclick=()=>{press($("moreBtn"));
+  if(running){ endAt+=60000; } else { remaining+=60; }
+  total=Math.max(total, running?(endAt-Date.now())/1000:remaining); fired={}; draw(); say("One more minute.",true);};
+$("backBtn").onclick=()=>{press($("backBtn"));stop();show("pick");};
+$("doneBack").onclick=()=>{press($("doneBack"));show("pick");};
+document.querySelectorAll("#done .phrase[data-say]").forEach(b=>b.onclick=()=>{press(b);say(b.dataset.say,true);
+  if(b.id==="needMore"){ setTimeout(()=>{ setTimer(60,"1 more minute"); start(); },1400); }});
+
+/* ---------- settings (press and hold) ---------- */
+let holdT=null;
+const startHold=e=>{e.preventDefault();$("holdRing").style.opacity=1;holdT=setTimeout(openS,2000);};
+const endHold=()=>{clearTimeout(holdT);$("holdRing").style.opacity=0;};
+["touchstart","mousedown"].forEach(t=>$("gear").addEventListener(t,startHold));
+["touchend","touchcancel","mouseup","mouseleave"].forEach(t=>$("gear").addEventListener(t,endHold));
+function openS(){endHold();$("optSound").checked=opt.sound;$("optVoice").checked=opt.voice;$("optCount").checked=opt.count;$("optDigits").checked=opt.digits;$("settings").style.display="flex";}
+$("closeBtn").onclick=()=>{opt.sound=$("optSound").checked;opt.voice=$("optVoice").checked;opt.count=$("optCount").checked;opt.digits=$("optDigits").checked;
+  saveOpt();$("settings").style.display="none";draw();};
+
+/* ---------- open straight to a timer: timer/?t=300 ---------- */
+const q=new URLSearchParams(location.search), t=parseInt(q.get("t"),10);
+if(t>0){ const m=TIMERS.find(x=>x[0]===t); setTimer(t, m?m[1]:(t<60?`${t} seconds`:`${Math.round(t/60)} minutes`)); }
+})();
+</script>
+</body>
+</html>
